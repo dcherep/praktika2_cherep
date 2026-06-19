@@ -31,3 +31,34 @@ export const updateTrip = async (id: number, trip: Omit<Trip, 'id'>): Promise<Tr
 export const deleteTrip = async (id: number): Promise<void> => {
     await axios.delete(`${API_URL}/${id}`);
 };
+// ===== ЧЕК-ЛИСТ =====
+
+export const getChecklist = async (tripId: number) => {
+    const response = await axios.get(`http://localhost:5000/trips/${tripId}/checklist`);
+    return response.data;
+};
+
+export const addChecklistItem = async (tripId: number, text: string) => {
+    const response = await axios.post('http://localhost:5000/checklist', { trip_id: tripId, text });
+    return response.data;
+};
+
+export const updateChecklistItem = async (id: number, is_checked: boolean) => {
+    const response = await axios.patch(`http://localhost:5000/checklist/${id}`, { is_checked });
+    return response.data;
+};
+
+export const deleteChecklistItem = async (id: number) => {
+    await axios.delete(`http://localhost:5000/checklist/${id}`);
+};
+// ===== ОЦЕНКА ПРОЕКТА =====
+
+export const getAverageRating = async (): Promise<number> => {
+    const response = await axios.get('http://localhost:5000/ratings/average');
+    return response.data.average;
+};
+
+export const saveRating = async (rating: number): Promise<number> => {
+    const response = await axios.post('http://localhost:5000/ratings', { rating });
+    return response.data.average;
+};

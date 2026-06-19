@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { getTrips, deleteTrip, updateTrip } from "../api/trips";
 import type { Trip, TripStatus } from "../api/trips";
 import { useTheme } from "../context/ThemeContext";
+import { Checklist } from "./Checklist";
 
 interface TripListProps {
     showToast: (message: string, type: 'success' | 'error' | 'info') => void;
 }
 
 const getStatusStyle = (status: TripStatus | undefined) => {
-    // Если статус не указан, показываем "Запланирована"
     if (!status || status === 'planned') {
         return { text: '🟢 Запланирована', bg: '#d4edda', color: '#155724' };
     }
@@ -38,6 +38,8 @@ export const TripList = ({ showToast }: TripListProps) => {
         end_date: "",
         status: "planned" as TripStatus,
     });
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 5;
 
     const loadTrips = async () => {
         const data = await getTrips();
@@ -133,12 +135,27 @@ export const TripList = ({ showToast }: TripListProps) => {
         loadTrips();
     }, []);
 
+    // Пагинация
+    const totalPages = Math.ceil(sortedTrips.length / itemsPerPage);
+    const currentTrips = sortedTrips.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
+
     if (loading)
         return (
             <div style={{ textAlign: "center", padding: "30px", fontSize: "18px", color: theme === "dark" ? "#aaa" : "#666" }}>
                 Загрузка...
             </div>
         );
+
+    // Фильтр по статусу (кнопки)
+    const statusButtons = [
+        { value: 'all', label: '📌 Все', color: '#6c757d' },
+        { value: 'planned', label: '🟢 Запланирована', color: '#28a745' },
+        { value: 'in_progress', label: '🔵 В процессе', color: '#007bff' },
+        { value: 'completed', label: '🟠 Завершена', color: '#fd7e14' },
+    ];
 
     return (
         <div>
@@ -209,22 +226,30 @@ export const TripList = ({ showToast }: TripListProps) => {
                         <option key={city} value={city}>{city}</option>
                     ))}
                 </select>
-                <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value as TripStatus | "all")}
-                    style={{
-                        padding: "10px",
-                        borderRadius: "8px",
-                        border: `1px solid ${theme === "dark" ? "#555" : "#ccc"}`,
-                        backgroundColor: theme === "dark" ? "#2d2d3a" : "white",
-                        color: theme === "dark" ? "#e0e0e0" : "#333",
-                    }}
-                >
-                    <option value="all">📌 Все статусы</option>
-                    <option value="planned">🟢 Запланирована</option>
-                    <option value="in_progress">🔵 В процессе</option>
-                    <option value="completed">🟠 Завершена</option>
-                </select>
+
+                {/* Кнопки фильтра по статусу */}
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    {statusButtons.map((btn) => (
+                        <button
+                            key={btn.value}
+                            onClick={() => setStatusFilter(btn.value as TripStatus | "all")}
+                            style={{
+                                padding: "8px 16px",
+                                backgroundColor: statusFilter === btn.value ? btn.color : (theme === "dark" ? "#2d2d3a" : "#f0f0f0"),
+                                color: statusFilter === btn.value ? "white" : (theme === "dark" ? "#aaa" : "#333"),
+                                border: `1px solid ${theme === "dark" ? "#555" : "#ccc"}`,
+                                borderRadius: "20px",
+                                cursor: "pointer",
+                                fontSize: "14px",
+                                fontWeight: statusFilter === btn.value ? "bold" : "normal",
+                                transition: "all 0.2s",
+                            }}
+                        >
+                            {btn.label}
+                        </button>
+                    ))}
+                </div>
+
                 <button
                     onClick={() => setSortBy(sortBy === "date" ? "city" : "date")}
                     style={{
@@ -270,7 +295,7 @@ export const TripList = ({ showToast }: TripListProps) => {
                 </div>
             ) : (
                 <div style={{ display: "grid", gap: "20px", gridTemplateColumns: "repeat(auto-fill, minmax(360px, 1fr))" }}>
-                    {sortedTrips.map((trip) => {
+                    {currentTrips.map((trip) => {
                         const start = new Date(trip.start_date);
                         const end = new Date(trip.end_date);
                         const daysCount = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
@@ -312,7 +337,13 @@ export const TripList = ({ showToast }: TripListProps) => {
                                 >
                                     {statusStyle.text}
                                 </div>
-                                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+
+                                {/* ✅ ЧЕК-ЛИСТ */}
+                                <Checklist
+                                    tripId={trip.id}
+                                />
+
+                                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center", marginTop: "10px" }}>
                                     <select
                                         value={trip.status || "planned"}
                                         onChange={async (e) => {
@@ -336,28 +367,81 @@ export const TripList = ({ showToast }: TripListProps) => {
                                         <option value="in_progress">🔵 В процессе</option>
                                         <option value="completed">🟠 Завершена</option>
                                     </select>
-                                       <button
-                                            onClick={() => handleEdit(trip)}
-                                            style={{ backgroundColor: "#ffc107", padding: "8px 16px", border: "none", borderRadius: "8px", cursor: "pointer", color: "#333" }}
-                                        >
-                                            ✏️ Ред.
-                                        </button>
-                                        <button
-                                            onClick={() => handleDuplicate(trip)}
-                                            style={{ backgroundColor: "#17a2b8", color: "white", padding: "8px 16px", border: "none", borderRadius: "8px", cursor: "pointer" }}
-                                        >
-                                            📋 Копировать
-                                        </button>
-                                        <button
-                                            onClick={() => handleDelete(trip.id)}
-                                            style={{ backgroundColor: "#dc3545", color: "white", padding: "8px 16px", border: "none", borderRadius: "8px", cursor: "pointer" }}
-                                        >
-                                            🗑️ Удалить
-                                        </button>
-                                    </div>
+                                    <button
+                                        onClick={() => handleEdit(trip)}
+                                        style={{ backgroundColor: "#ffc107", padding: "8px 16px", border: "none", borderRadius: "8px", cursor: "pointer", color: "#333" }}
+                                    >
+                                        ✏️ Ред.
+                                    </button>
+                                    <button
+                                        onClick={() => handleDuplicate(trip)}
+                                        style={{ backgroundColor: "#17a2b8", color: "white", padding: "8px 16px", border: "none", borderRadius: "8px", cursor: "pointer" }}
+                                    >
+                                        📋 Копировать
+                                    </button>
+                                    <button
+                                        onClick={() => handleDelete(trip.id)}
+                                        style={{ backgroundColor: "#dc3545", color: "white", padding: "8px 16px", border: "none", borderRadius: "8px", cursor: "pointer" }}
+                                    >
+                                        🗑️ Удалить
+                                    </button>
+                                </div>
                             </div>
                         );
                     })}
+                </div>
+            )}
+
+            {/* Пагинация */}
+            {totalPages > 1 && (
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent: "center",
+                        gap: "10px",
+                        marginTop: "20px",
+                        alignItems: "center",
+                    }}
+                >
+                    <button
+                        onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                        disabled={currentPage === 1}
+                        style={{
+                            padding: "8px 16px",
+                            backgroundColor: currentPage === 1 ? "#ccc" : "#007bff",
+                            color: "white",
+                            border: "none",
+                            borderRadius: "8px",
+                            cursor: currentPage === 1 ? "not-allowed" : "pointer",
+                        }}
+                    >
+                        ⬅ Назад
+                    </button>
+                    <span
+                        style={{
+                            padding: "8px 16px",
+                            backgroundColor: theme === "dark" ? "#2d2d3a" : "#f0f0f0",
+                            borderRadius: "8px",
+                            border: `1px solid ${theme === "dark" ? "#555" : "#ccc"}`,
+                            color: theme === "dark" ? "#e0e0e0" : "#333",
+                        }}
+                    >
+                        {currentPage} / {totalPages}
+                    </span>
+                    <button
+                        onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                        disabled={currentPage === totalPages}
+                        style={{
+                            padding: "8px 16px",
+                            backgroundColor: currentPage === totalPages ? "#ccc" : "#007bff",
+                            color: "white",
+                            border: "none",
+                            borderRadius: "8px",
+                            cursor: currentPage === totalPages ? "not-allowed" : "pointer",
+                        }}
+                    >
+                        Вперёд ➡
+                    </button>
                 </div>
             )}
 
